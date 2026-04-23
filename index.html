@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>MARview</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #000;
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+    touch-action: none;
+  }
+
+  #home {
+    position: fixed;
+    inset: 0;
+    background: #000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 48px;
+    z-index: 100;
+    transition: opacity 0.8s ease;
+  }
+  #home.fade-out { opacity: 0; pointer-events: none; }
+
+  .scanline-overlay {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg, transparent, transparent 3px,
+      rgba(0,229,204,0.018) 3px, rgba(0,229,204,0.018) 4px
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .title-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    z-index: 2;
+  }
+
+  /* Neon flicker animation */
+  @keyframes neonFlicker {
+    0%   {
+      text-shadow:
+        0 0 4px  #00ffe6,
+        0 0 10px #00e5cc,
+        0 0 22px #00ccb4,
+        0 0 50px #00a896,
+        0 0 90px #007a6e,
+        3px 3px 0 #004d44,
+        6px 6px 0 #002e28;
+      opacity: 1;
+    }
+    3%   { opacity: 0.92; }
+    5%   {
+      text-shadow:
+        0 0 2px  #00ffe6,
+        0 0 6px  #00e5cc,
+        0 0 12px #00ccb4,
+        0 0 28px #00a896,
+        0 0 50px #007a6e,
+        3px 3px 0 #004d44,
+        6px 6px 0 #002e28;
+      opacity: 0.88;
+    }
+    6%   { opacity: 1; }
+    45%  {
+      text-shadow:
+        0 0 6px  #00ffe6,
+        0 0 16px #00e5cc,
+        0 0 34px #00ccb4,
+        0 0 70px #00a896,
+        0 0 110px #007a6e,
+        3px 3px 0 #004d44,
+        6px 6px 0 #002e28;
+      opacity: 1;
+    }
+    50%  { opacity: 0.95; }
+    52%  {
+      text-shadow:
+        0 0 3px  #00ffe6,
+        0 0 8px  #00e5cc,
+        0 0 18px #00ccb4,
+        0 0 40px #00a896,
+        0 0 70px #007a6e,
+        3px 3px 0 #004d44,
+        6px 6px 0 #002e28;
+      opacity: 0.85;
+    }
+    53%  { opacity: 1; }
+    80%  {
+      text-shadow:
+        0 0 5px  #00ffe6,
+        0 0 14px #00e5cc,
+        0 0 30px #00ccb4,
+        0 0 62px #00a896,
+        0 0 100px #007a6e,
+        3px 3px 0 #004d44,
+        6px 6px 0 #002e28;
+    }
+    100% {
+      text-shadow:
+        0 0 4px  #00ffe6,
+        0 0 10px #00e5cc,
+        0 0 22px #00ccb4,
+        0 0 50px #00a896,
+        0 0 90px #007a6e,
+        3px 3px 0 #004d44,
+        6px 6px 0 #002e28;
+      opacity: 1;
+    }
+  }
+
+  .app-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: clamp(28px, 7vw, 62px);
+    color: #00ffe6;
+    letter-spacing: 4px;
+    animation: neonFlicker 4.5s ease-in-out infinite;
+  }
+
+  .title-tagline {
+    font-family: 'Press Start 2P', monospace;
+    font-size: clamp(6px, 1.3vw, 10px);
+    color: #00b8a0;
+    letter-spacing: 3px;
+    text-align: center;
+    text-transform: lowercase;
+    text-shadow:
+      0 0 6px #00b8a0,
+      0 0 14px #007a6e;
+    animation: taglinePulse 4.5s ease-in-out infinite;
+    z-index: 2;
+  }
+
+  @keyframes taglinePulse {
+    0%, 100% { opacity: 0.75; text-shadow: 0 0 6px #00b8a0, 0 0 14px #007a6e; }
+    45%      { opacity: 1;    text-shadow: 0 0 10px #00e5cc, 0 0 22px #00a896; }
+    52%      { opacity: 0.6;  text-shadow: 0 0 4px #00b8a0, 0 0 8px #007a6e; }
+    53%      { opacity: 0.9; }
+  }
+
+  .title-sub {
+    font-family: 'Press Start 2P', monospace;
+    font-size: clamp(6px, 1.2vw, 9px);
+    color: #005a50;
+    letter-spacing: 5px;
+    text-transform: uppercase;
+    opacity: 0.5;
+    z-index: 2;
+  }
+
+  .launch-btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: clamp(13px, 3vw, 20px);
+    color: #fff;
+    background: transparent;
+    border: 2px solid #00e5cc;
+    padding: 18px 48px;
+    cursor: pointer;
+    letter-spacing: 4px;
+    outline: none;
+    position: relative;
+    transition: all 0.15s ease;
+    box-shadow:
+      0 0 10px rgba(0,229,204,0.35),
+      inset 0 0 10px rgba(0,229,204,0.06);
+    animation: btnBlink 2.8s ease-in-out infinite;
+    z-index: 2;
+  }
+  .launch-btn:hover, .launch-btn:active {
+    background: rgba(0,229,204,0.1);
+    box-shadow: 0 0 26px rgba(0,229,204,0.75), inset 0 0 18px rgba(0,229,204,0.15);
+    transform: scale(1.04);
+  }
+  .launch-btn::before, .launch-btn::after {
+    content: '';
+    position: absolute;
+    width: 8px; height: 8px;
+    border-color: #00e5cc;
+    border-style: solid;
+  }
+  .launch-btn::before { top: -3px; left: -3px; border-width: 2px 0 0 2px; }
+  .launch-btn::after  { bottom: -3px; right: -3px; border-width: 0 2px 2px 0; }
+
+  @keyframes btnBlink {
+    0%, 100%, 60% { opacity: 1; }
+    70% { opacity: 0.6; }
+    80% { opacity: 1; }
+  }
+
+  /* ── APP SCREEN ── */
+  #app {
+    position: fixed;
+    inset: 0;
+    display: none;
+    background: #000;
+  }
+  #app.active { display: block; }
+
+  #videoEl {
+    position: absolute;
+    width: 1px; height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  #glCanvas {
+    position: absolute;
+    width: 1px; height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  #mainCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  #ui {
+    position: absolute;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 8px;
+    z-index: 10;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 0 12px;
+  }
+
+  .pill-btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px;
+    color: #00e5cc;
+    background: rgba(0,0,0,0.65);
+    border: 1px solid rgba(0,229,204,0.4);
+    padding: 8px 12px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    border-radius: 4px;
+    transition: all 0.15s;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .pill-btn:hover, .pill-btn.active-btn {
+    background: rgba(0,229,204,0.12);
+    border-color: #00e5cc;
+    box-shadow: 0 0 8px rgba(0,229,204,0.3);
+  }
+  .pill-btn.torch-on {
+    color: #ffe066;
+    border-color: #ffe066;
+    background: rgba(255,224,102,0.08);
+    box-shadow: 0 0 10px rgba(255,224,102,0.35);
+  }
+
+  /* Icon SVGs inline via background */
+  .icon {
+    width: 10px;
+    height: 10px;
+    display: inline-block;
+    vertical-align: middle;
+    flex-shrink: 0;
+  }
+
+  #vuMeter {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 3px;
+    z-index: 10;
+  }
+  .vu-bar {
+    width: 4px;
+    height: 28px;
+    background: rgba(0,229,204,0.15);
+    border-radius: 2px;
+    transition: background 0.05s;
+  }
+
+  #statusMsg {
+    position: absolute;
+    bottom: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Press Start 2P', monospace;
+    font-size: 8px;
+    color: rgba(0,229,204,0.5);
+    white-space: nowrap;
+    z-index: 10;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<div id="home">
+  <div class="scanline-overlay"></div>
+  <div class="title-wrap">
+    <div class="app-title">MARview</div>
+    <div class="title-tagline">where light and sound meet</div>
+    <div class="title-sub">light trail vision</div>
+  </div>
+  <button class="launch-btn" id="launchBtn">LAUNCH</button>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <video id="videoEl" autoplay playsinline muted></video>
+  <canvas id="glCanvas"></canvas>
+  <canvas id="mainCanvas"></canvas>
+
+  <div id="ui">
+    <button class="pill-btn" id="camToggle">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M20 7h-3l-2-3H9L7 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/>
+        <path d="M12 17a4 4 0 100-8 4 4 0 000 8z"/>
+        <path d="M17 3l2 4M7 3L5 7" stroke-linecap="round"/>
+      </svg>
+      FLIP
+    </button>
+
+    <button class="pill-btn active-btn" id="audioToggle">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/>
+        <path d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8" stroke-linecap="round"/>
+      </svg>
+      MIC ON
+    </button>
+
+    <button class="pill-btn" id="torchToggle">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M9 2h6l1 7H8L9 2z"/>
+        <path d="M8 9l1 13h6l1-13"/>
+        <line x1="12" y1="13" x2="12" y2="18" stroke-linecap="round"/>
+      </svg>
+      TORCH
+    </button>
+
+    <button class="pill-btn" id="fsToggle">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M8 21H5a2 2 0 01-2-2v-3M16 21h3a2 2 0 002-2v-3" stroke-linecap="round"/>
+      </svg>
+      FULL
+    </button>
+  </div>
+
+  <div id="vuMeter">
+    <div class="vu-bar" id="vb0"></div>
+    <div class="vu-bar" id="vb1"></div>
+    <div class="vu-bar" id="vb2"></div>
+    <div class="vu-bar" id="vb3"></div>
+    <div class="vu-bar" id="vb4"></div>
+    <div class="vu-bar" id="vb5"></div>
+    <div class="vu-bar" id="vb6"></div>
+    <div class="vu-bar" id="vb7"></div>
+    <div class="vu-bar" id="vb8"></div>
+    <div class="vu-bar" id="vb9"></div>
+    <div class="vu-bar" id="vb10"></div>
+    <div class="vu-bar" id="vb11"></div>
+  </div>
+
+  <div id="statusMsg"></div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════
+//  MARview — WebGL-accelerated engine
+// ══════════════════════════════════════════════════════
+
+const home        = document.getElementById('home');
+const appDiv      = document.getElementById('app');
+const launchBtn   = document.getElementById('launchBtn');
+const videoEl     = document.getElementById('videoEl');
+const glCanvas    = document.getElementById('glCanvas');
+const mainCanvas  = document.getElementById('mainCanvas');
+const ctx         = mainCanvas.getContext('2d');
+const camToggle   = document.getElementById('camToggle');
+const audioToggle = document.getElementById('audioToggle');
+const torchToggle = document.getElementById('torchToggle');
+const fsToggle    = document.getElementById('fsToggle');
+const statusMsg   = document.getElementById('statusMsg');
+const vuBars      = Array.from({ length: 12 }, (_, i) => document.getElementById('vb' + i));
+
+let facingMode  = 'environment';
+let stream      = null;
+let audioCtx    = null;
+let analyser    = null;
+let freqData    = null;
+let micEnabled  = true;
+let torchOn     = false;
+let torchTrack  = null;   // the video track that controls torch
+
+const TRAIL_FRAMES = 12;
+const trailBuffer  = [];
+const particles    = [];
+
+const PALETTES = [
+  [175, 210],
+  [270, 300],
+  [30,   60],
+  [320, 350],
+  [120, 155],
+  [190, 220],
+];
+
+// ── Resize ─────────────────────────────────────────────
+function resize() {
+  mainCanvas.width  = window.innerWidth;
+  mainCanvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ══════════════════════════════════════════════════════
+//  WebGL setup
+// ══════════════════════════════════════════════════════
+const gl = glCanvas.getContext('webgl', {
+  antialias: false,
+  premultipliedAlpha: false,
+  preserveDrawingBuffer: true
+});
+
+const VS_SRC = `
+  attribute vec2 a_pos;
+  varying vec2 v_uv;
+  void main() {
+    v_uv = a_pos * 0.5 + 0.5;
+    gl_Position = vec4(a_pos, 0.0, 1.0);
+  }
+`;
+
+const FS_SRC = `
+  precision mediump float;
+  uniform sampler2D u_tex;
+  uniform vec2      u_res;
+  varying vec2      v_uv;
+
+  vec3 hsl2rgb(float h, float s, float l) {
+    float r, g, b;
+    if (s == 0.0) { r = g = b = l; }
+    else {
+      float q = l < 0.5 ? l*(1.0+s) : l+s-l*s;
+      float p = 2.0*l - q;
+      float t;
+      t = h+1.0/3.0; if(t<0.0)t+=1.0; if(t>1.0)t-=1.0;
+      if(t<1.0/6.0)r=p+(q-p)*6.0*t;
+      else if(t<0.5)r=q;
+      else if(t<2.0/3.0)r=p+(q-p)*(2.0/3.0-t)*6.0;
+      else r=p;
+      t = h; if(t<0.0)t+=1.0; if(t>1.0)t-=1.0;
+      if(t<1.0/6.0)g=p+(q-p)*6.0*t;
+      else if(t<0.5)g=q;
+      else if(t<2.0/3.0)g=p+(q-p)*(2.0/3.0-t)*6.0;
+      else g=p;
+      t = h-1.0/3.0; if(t<0.0)t+=1.0; if(t>1.0)t-=1.0;
+      if(t<1.0/6.0)b=p+(q-p)*6.0*t;
+      else if(t<0.5)b=q;
+      else if(t<2.0/3.0)b=p+(q-p)*(2.0/3.0-t)*6.0;
+      else b=p;
+    }
+    return vec3(r,g,b);
+  }
+
+  float lum(vec2 uv) {
+    vec3 c = texture2D(u_tex, uv).rgb;
+    return 0.299*c.r + 0.587*c.g + 0.114*c.b;
+  }
+
+  void main() {
+    vec2 px = 1.0 / u_res;
+    float gx =
+      -lum(v_uv+vec2(-px.x,-px.y)) - 2.0*lum(v_uv+vec2(-px.x,0.0)) - lum(v_uv+vec2(-px.x,px.y))
+      +lum(v_uv+vec2( px.x,-px.y)) + 2.0*lum(v_uv+vec2( px.x,0.0)) + lum(v_uv+vec2( px.x,px.y));
+    float gy =
+      -lum(v_uv+vec2(-px.x,-px.y)) - 2.0*lum(v_uv+vec2(0.0,-px.y)) - lum(v_uv+vec2(px.x,-px.y))
+      +lum(v_uv+vec2(-px.x, px.y)) + 2.0*lum(v_uv+vec2(0.0, px.y)) + lum(v_uv+vec2(px.x, px.y));
+    float mag = clamp(sqrt(gx*gx+gy*gy)*2.2, 0.0, 1.0);
+    if (mag < 0.07) { gl_FragColor = vec4(0.0); return; }
+    float zx = floor(v_uv.x*3.0);
+    float zy = floor(v_uv.y*2.0);
+    float zone = mod(zy*3.0+zx, 6.0);
+    float hMin, hMax;
+    if      (zone < 1.0) { hMin=175.0/360.0; hMax=210.0/360.0; }
+    else if (zone < 2.0) { hMin=270.0/360.0; hMax=300.0/360.0; }
+    else if (zone < 3.0) { hMin= 30.0/360.0; hMax= 60.0/360.0; }
+    else if (zone < 4.0) { hMin=320.0/360.0; hMax=350.0/360.0; }
+    else if (zone < 5.0) { hMin=120.0/360.0; hMax=155.0/360.0; }
+    else                 { hMin=190.0/360.0; hMax=220.0/360.0; }
+    float hue = hMin + mod(v_uv.x*37.3+v_uv.y*19.7, hMax-hMin);
+    vec3 col = hsl2rgb(hue, 0.95, 0.5+mag*0.3);
+    gl_FragColor = vec4(col*mag, mag);
+  }
+`;
+
+function compileShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    console.error(gl.getShaderInfoLog(s));
+    return null;
+  }
+  return s;
+}
+
+const prog = gl.createProgram();
+gl.attachShader(prog, compileShader(gl.VERTEX_SHADER,   VS_SRC));
+gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS_SRC));
+gl.linkProgram(prog);
+gl.useProgram(prog);
+
+const quadBuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+  -1,-1, 1,-1, -1,1,
+   1,-1, 1, 1, -1,1
+]), gl.STATIC_DRAW);
+const aPos = gl.getAttribLocation(prog, 'a_pos');
+gl.enableVertexAttribArray(aPos);
+gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+const uTex = gl.getUniformLocation(prog, 'u_tex');
+const uRes = gl.getUniformLocation(prog, 'u_res');
+
+const videoTex = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, videoTex);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+gl.enable(gl.BLEND);
+gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+// ── Camera ─────────────────────────────────────────────
+async function startCamera() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  torchOn    = false;
+  torchTrack = null;
+  torchToggle.classList.remove('torch-on');
+  torchToggle.querySelector('span') && (torchToggle.lastChild.textContent = ' TORCH');
+
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode,
+        width:     { ideal: 1280 },
+        height:    { ideal: 720 },
+        frameRate: { ideal: 60 }
+      },
+      audio: false
+    });
+    videoEl.srcObject = stream;
+
+    // Grab the video track for torch control
+    const tracks = stream.getVideoTracks();
+    if (tracks.length > 0) {
+      torchTrack = tracks[0];
+      // Check if torch is supported on this track
+      const caps = torchTrack.getCapabilities ? torchTrack.getCapabilities() : {};
+      if (!caps.torch) torchTrack = null; // torch not supported on this camera
+    }
+
+    setStatus('');
+  } catch (e) {
+    setStatus('camera error — check permissions');
+  }
+}
+
+// ── Torch ──────────────────────────────────────────────
+async function toggleTorch() {
+  if (!torchTrack) {
+    setStatus('torch not available on this camera');
+    setTimeout(() => setStatus(''), 2500);
+    return;
+  }
+  torchOn = !torchOn;
+  try {
+    await torchTrack.applyConstraints({ advanced: [{ torch: torchOn }] });
+    if (torchOn) {
+      torchToggle.classList.add('torch-on');
+    } else {
+      torchToggle.classList.remove('torch-on');
+    }
+  } catch (e) {
+    setStatus('torch unavailable');
+    setTimeout(() => setStatus(''), 2500);
+    torchOn = false;
+    torchToggle.classList.remove('torch-on');
+  }
+}
+
+// ── Fullscreen ─────────────────────────────────────────
+function enterFullscreen() {
+  const el = document.documentElement;
+  if      (el.requestFullscreen)       el.requestFullscreen();
+  else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen(); // Safari / iOS WKWebView
+  else if (el.mozRequestFullScreen)    el.mozRequestFullScreen();
+  else if (el.msRequestFullscreen)     el.msRequestFullscreen();
+}
+
+function exitFullscreen() {
+  if      (document.exitFullscreen)       document.exitFullscreen();
+  else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+  else if (document.mozCancelFullScreen)  document.mozCancelFullScreen();
+  else if (document.msExitFullscreen)     document.msExitFullscreen();
+}
+
+function isFullscreen() {
+  return !!(
+    document.fullscreenElement       ||
+    document.webkitFullscreenElement ||
+    document.mozFullScreenElement    ||
+    document.msFullscreenElement
+  );
+}
+
+function toggleFullscreen() {
+  if (isFullscreen()) {
+    exitFullscreen();
+    fsToggle.textContent = 'FULL';
+    fsToggle.classList.remove('active-btn');
+  } else {
+    enterFullscreen();
+    fsToggle.textContent = 'EXIT FS';
+    fsToggle.classList.add('active-btn');
+  }
+}
+
+// Update button label if user exits fullscreen via browser chrome
+document.addEventListener('fullscreenchange',       syncFsBtn);
+document.addEventListener('webkitfullscreenchange', syncFsBtn);
+document.addEventListener('mozfullscreenchange',    syncFsBtn);
+document.addEventListener('MSFullscreenChange',     syncFsBtn);
+function syncFsBtn() {
+  if (isFullscreen()) {
+    fsToggle.innerHTML = `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M8 21H5a2 2 0 01-2-2v-3M16 21h3a2 2 0 002-2v-3" stroke-linecap="round"/>
+    </svg> EXIT FS`;
+    fsToggle.classList.add('active-btn');
+  } else {
+    fsToggle.innerHTML = `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M8 21H5a2 2 0 01-2-2v-3M16 21h3a2 2 0 002-2v-3" stroke-linecap="round"/>
+    </svg> FULL`;
+    fsToggle.classList.remove('active-btn');
+  }
+}
+
+// ── Microphone ─────────────────────────────────────────
+async function startMic() {
+  try {
+    const ms = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.72;
+    freqData = new Uint8Array(analyser.frequencyBinCount);
+    audioCtx.createMediaStreamSource(ms).connect(analyser);
+  } catch (e) {
+    setStatus('mic unavailable');
+    micEnabled = false;
+    audioToggle.textContent = 'MIC OFF';
+    audioToggle.classList.remove('active-btn');
+  }
+}
+
+function getAudioData() {
+  if (!analyser) return { volume: 0, bass: 0, mid: 0, high: 0 };
+  analyser.getByteFrequencyData(freqData);
+  const len  = freqData.length;
+  const bass = bandAvg(0,                    Math.floor(len * 0.10));
+  const mid  = bandAvg(Math.floor(len*0.10), Math.floor(len * 0.50));
+  const high = bandAvg(Math.floor(len*0.50), len);
+  const vol  = (bass*0.5 + mid*0.3 + high*0.2) / 255;
+  const step = Math.floor(len / vuBars.length);
+  vuBars.forEach((bar, i) => {
+    const v = freqData[i * step] / 255;
+    bar.style.background = v > 0.05
+      ? `hsl(${160 + i*18}, 100%, ${40 + v*40}%)`
+      : 'rgba(0,229,204,0.1)';
+  });
+  return { volume: vol, bass: bass/255, mid: mid/255, high: high/255 };
+}
+
+function bandAvg(a, b) {
+  let s = 0;
+  for (let i = a; i < b; i++) s += freqData[i];
+  return s / (b - a);
+}
+
+function setStatus(msg) { statusMsg.textContent = msg; }
+
+// ══════════════════════════════════════════════════════
+//  Render loop
+// ══════════════════════════════════════════════════════
+function renderFrame() {
+  requestAnimationFrame(renderFrame);
+  if (videoEl.readyState < 2) return;
+
+  const W  = mainCanvas.width;
+  const H  = mainCanvas.height;
+  const vW = videoEl.videoWidth  || W;
+  const vH = videoEl.videoHeight || H;
+
+  const audio = getAudioData();
+  const vol   = audio.volume;
+
+  // 1. GPU Sobel pass
+  glCanvas.width  = vW;
+  glCanvas.height = vH;
+  gl.viewport(0, 0, vW, vH);
+  gl.uniform2f(uRes, vW, vH);
+  gl.uniform1i(uTex, 0);
+  gl.bindTexture(gl.TEXTURE_2D, videoTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, videoEl);
+  gl.clearColor(0,0,0,0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+  // 2. Snapshot into trail buffer
+  createImageBitmap(glCanvas).then(bitmap => {
+    trailBuffer.push(bitmap);
+    if (trailBuffer.length > TRAIL_FRAMES) {
+      trailBuffer[0].close();
+      trailBuffer.shift();
+    }
+  });
+
+  // 3. Fade to black
+  ctx.fillStyle = `rgba(0,0,0,${0.20 + vol * 0.10})`;
+  ctx.fillRect(0, 0, W, H);
+
+  // 4. Draw trail frames
+  const tLen = trailBuffer.length;
+  for (let i = 0; i < tLen; i++) {
+    const t     = i / Math.max(tLen - 1, 1);
+    const alpha = Math.pow(t, 1.5) * (0.6 + vol * 0.4);
+    const blur  = (1 - t) * (1.2 + vol * 2.0);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.filter = blur > 0.5 ? `blur(${blur.toFixed(1)}px)` : 'none';
+    ctx.drawImage(trailBuffer[i], 0, 0, W, H);
+    ctx.restore();
+  }
+
+  // 5. Particles
+  if (micEnabled && vol > 0.035) {
+    const count = Math.floor(vol*10 + audio.bass*7 + audio.high*5);
+    for (let i = 0; i < count; i++) spawnParticle(W, H, audio);
+  }
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x  += p.vx; p.y += p.vy;
+    p.vy += 0.035;
+    p.vx *= 0.97; p.vy *= 0.97;
+    p.life -= p.decay;
+    p.r    *= 0.97;
+    if (p.life <= 0 || p.r < 0.2) { particles.splice(i, 1); continue; }
+    const [pr, pg, pb] = hslToRgb(p.hue/360, 1, 0.65 + p.life*0.2);
+    ctx.save();
+    ctx.globalAlpha = p.life * 0.85;
+    ctx.shadowBlur  = p.r * 4;
+    ctx.shadowColor = `hsl(${p.hue},100%,70%)`;
+    ctx.fillStyle   = `rgb(${pr},${pg},${pb})`;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function spawnParticle(W, H, audio) {
+  const angle   = Math.random() * Math.PI * 2;
+  const speed   = 0.4 + Math.random() * (1.6 + audio.bass * 2.8);
+  const baseHue = audio.bass > 0.4  ? 30  + Math.random()*40
+                : audio.high > 0.4  ? 180 + Math.random()*60
+                :                     270 + Math.random()*60;
+  particles.push({
+    x: Math.random()*W, y: Math.random()*H,
+    vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed - 0.5,
+    r: 0.6 + Math.random()*(2.0 + audio.volume*2.2),
+    life: 0.7 + Math.random()*0.3,
+    decay: 0.016 + Math.random()*0.026,
+    hue: (baseHue + Math.random()*30) % 360,
+  });
+  if (particles.length > 1400) particles.splice(0, particles.length - 1400);
+}
+
+// ── HSL → RGB ──────────────────────────────────────────
+function hslToRgb(h, s, l) {
+  let r, g, b;
+  if (s === 0) { r = g = b = l; }
+  else {
+    const q = l < 0.5 ? l*(1+s) : l+s-l*s;
+    const p = 2*l - q;
+    r = hue2rgb(p, q, h+1/3);
+    g = hue2rgb(p, q, h);
+    b = hue2rgb(p, q, h-1/3);
+  }
+  return [Math.round(r*255), Math.round(g*255), Math.round(b*255)];
+}
+function hue2rgb(p, q, t) {
+  if (t<0) t+=1; if (t>1) t-=1;
+  if (t<1/6) return p+(q-p)*6*t;
+  if (t<1/2) return q;
+  if (t<2/3) return p+(q-p)*(2/3-t)*6;
+  return p;
+}
+
+// ══════════════════════════════════════════════════════
+//  Button handlers
+// ══════════════════════════════════════════════════════
+launchBtn.addEventListener('click', async () => {
+  home.classList.add('fade-out');
+  setTimeout(() => { home.style.display = 'none'; }, 800);
+  appDiv.classList.add('active');
+  await startCamera();
+  if (micEnabled) await startMic();
+  // Auto-enter fullscreen on launch
+  enterFullscreen();
+  requestAnimationFrame(renderFrame);
+});
+
+camToggle.addEventListener('click', () => {
+  facingMode = facingMode === 'environment' ? 'user' : 'environment';
+  startCamera();
+});
+
+audioToggle.addEventListener('click', async () => {
+  micEnabled = !micEnabled;
+  audioToggle.innerHTML = micEnabled
+    ? `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8" stroke-linecap="round"/></svg> MIC ON`
+    : `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8" stroke-linecap="round"/><line x1="2" y1="2" x2="22" y2="22" stroke-linecap="round"/></svg> MIC OFF`;
+  if (micEnabled) {
+    audioToggle.classList.add('active-btn');
+    if (!analyser) await startMic();
+  } else {
+    audioToggle.classList.remove('active-btn');
+    vuBars.forEach(b => b.style.background = 'rgba(0,229,204,0.1)');
+  }
+});
+
+torchToggle.addEventListener('click', toggleTorch);
+fsToggle.addEventListener('click', toggleFullscreen);
+</script>
+</body>
+</html>
